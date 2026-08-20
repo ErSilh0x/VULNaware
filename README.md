@@ -237,6 +237,7 @@ docker compose --profile full up -d      # app + worker
 #    below) instead of waiting out their own failed attempt's retry window.
 docker compose --profile full restart worker
 ```
+
 ---
 
 ## Configuration
@@ -526,6 +527,7 @@ PROXY_PASSWORD=...    # set via: run_config.py > set_secret proxy.password
 SOCKS support uses the PySocks package (in `requirements.txt`); HTTP proxies need no
 extra dependency. Everything not covered by an enabled toggle keeps connecting
 directly — the dashboard, PostgreSQL, the MaxPatrol VM, Nessus and Greenbone APIs are internal and are never proxied.
+
 ---
 
 ## Deployment smoke test
@@ -557,6 +559,7 @@ are `low`/`medium` and fall outside the default `prioritisation.eligible_severit
 > **Only the MaxPatrol example can trigger notifications and tickets.** Its row is
 > flagged `trend=true` *and* comes from the MaxPatrol importer, so it earns the trending signal
 > that the notify/ticket gate requires.
+
 ---
 
 
@@ -567,6 +570,7 @@ is event-driven: dropping a CSV in import folder does not trigger an import, it 
 
 See [docs/scheduling.md](docs/scheduling.md) for more information about scheduling and 
 how it designed.
+
 ---
 
 

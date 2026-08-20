@@ -1,0 +1,154 @@
+services:
+
+  # ------------------------------------------------------------------ #
+  # PostgreSQL 17 — internal only                                      #
+  # ------------------------------------------------------------------ #
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres-vulnaware
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB:       vulnaware
+      # DB_USER comes from the host .env (set via run_config.py set_secret
+      # database.user); ':-' keeps the old default when unset or empty.
+      POSTGRES_USER:     "${DB_USER:-vulnaware}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD}"
+      # Postgres has no env_file, so TZ is passed explicitly — without it its
+      # server log lines sit in UTC next to the app's localised ones.
+      # Written to .env by run_config.py from the `timezone` setting.
+      TZ:                "${TZ:-UTC}"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./vulnaware/db/pgdata:/var/lib/postgresql/data
+    # No host port: 'backend' is an internal network, so a published port
+    # would not work anyway (Docker can't publish from internal-only nets).
+    # Operator access: docker compose exec postgres psql -U vulnaware
+    networks:
+      - backend
+      - dbadmin    # <- For dev only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-vulnaware} -d vulnaware"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ------------------------------------------------------------------ #
+  # App — server-rendered dashboard, TLS 443, loopback only             #
+  # ------------------------------------------------------------------ #
+  app:
+    image: vulnaware:latest
+    build: .
+    pull_policy: never
+    restart: unless-stopped
+    command: ["python", "-m", "vulnaware.dashboard.app"]   # Phase 4 entrypoint
+    env_file: .env
+    environment:
+      VULNAWARE_ROLE: app
+      # Env overrides for container networking (see vulnaware/config.py):
+      # reach postgres by service name; bind inside the container on all
+      # interfaces — host exposure stays loopback-only via the ports: spec.
+      VULNAWARE_DATABASE_HOST: postgres
+      VULNAWARE_DASHBOARD_BIND_HOST: 0.0.0.0
+    extra_hosts: # if problem with dns resolves, for example for mail gateways...
+      - "mail.p1.mail.test:host-gateway"
+      - "mail.p2.mail.test:host-gateway"
+      - "mail.p3.mail.test:host-gateway"
+      - "mail.p4.mail.test:host-gateway"
+    ports:
+      - "127.0.0.1:443:443"
+    networks:
+      - backend
+      - egress   # the card's Notify/Push buttons send from this container
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./vulnaware/config.yaml:/app/vulnaware/config.yaml:ro
+      - ./vulnaware/vuln_feeds:/app/vulnaware/vuln_feeds:ro
+      # Dashboard TLS cert/key — generate into ./certs on the host, e.g.:
+      #   openssl req -x509 -newkey rsa:4096 -sha256 -days 825 -nodes \
+      #     -keyout certs/vulnaware.key -out certs/vulnaware.crt -subj "/CN=vulnaware"
+      - ./certs:/run/secrets:ro
+      - ./certs/ca:/run/ca:ro
+      # Znuny trust material — the ITSM's internal/self-signed CA. Both app
+      # and worker get this: the worker on the ITSM schedule, the app from
+      # the card's Push to ITSM button. certs/znuny_ca ships in the repo
+      # (empty) so the mount source always exists. Point
+      # itsm.znuny.tls_ca_path at /run/znuny_tls_ca.
+      - ./certs/znuny_ca:/run/znuny_tls_ca:ro
+      # GLPI trust material — see the identical Znuny mount above.
+      - ./certs/glpi_ca:/run/glpi_tls_ca:ro
+    # Optional local LLM bindings are added by docker-compose.ai.yml.
+    profiles:
+      - full   # only start app + worker when 'docker compose --profile full up'
+
+  # ------------------------------------------------------------------ #
+  # Worker — APScheduler pipeline executor                              #
+  # ------------------------------------------------------------------ #
+  worker:
+    image: vulnaware:latest
+    #build: .
+    pull_policy: never
+    restart: unless-stopped
+    command: ["python", "-m", "vulnaware.scheduling.worker"]   # Phase 5 entrypoint
+    env_file: .env
+    environment:
+      VULNAWARE_ROLE: worker
+      VULNAWARE_DATABASE_HOST: postgres   # env override, see vulnaware/config.py
+    extra_hosts: # if problem with dns resolves, for example for mail gateways...
+      - "mail.p1.mail.test:host-gateway"
+      - "mail.p2.mail.test:host-gateway"
+      - "mail.p3.mail.test:host-gateway"
+      - "mail.p4.mail.test:host-gateway"
+    networks:
+      - backend
+      - egress   # feed downloads (VulnCheck API, HuggingFace) need outbound internet
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./vulnaware/config.yaml:/app/vulnaware/config.yaml:ro
+      - ./vulnaware/vuln_feeds:/app/vulnaware/vuln_feeds
+      # Scanner drop folders — bind-mounted so an operator can hand-copy a
+      # CSV on the host and the worker picks it up on the next import tick
+      # (the MaxPatrol and Nessus API exporters also write here).
+      - ./vulnaware/vuln_scanners/MaxpatrolVM/vuln_import:/app/vulnaware/vuln_scanners/MaxpatrolVM/vuln_import
+      - ./vulnaware/vuln_scanners/custom_csv/vuln_import:/app/vulnaware/vuln_scanners/custom_csv/vuln_import
+      - ./vulnaware/vuln_scanners/Nessus/vuln_import:/app/vulnaware/vuln_scanners/Nessus/vuln_import
+      - ./vulnaware/vuln_scanners/Greenbone/vuln_import:/app/vulnaware/vuln_scanners/Greenbone/vuln_import
+      # Persistent SSH known_hosts for the GMP-over-SSH bridge (trust-on-
+      # first-connect, pinned thereafter — see gmp_client.py). A directory
+      # mount, not a file mount, so a missing host-side path can't get
+      # created as a directory where a file is expected.
+      - ./vulnaware/vuln_scanners/Greenbone/ssh:/app/vulnaware/vuln_scanners/Greenbone/ssh
+      # SMTP trust material — an internal CA, or a self-signed relay's own
+      # certificate. The worker (not app) sends the mail, so it needs this.
+      # certs/ca ships in the repo (empty) so the mount source always exists.
+      # Point notifications.email.tls_ca_path at /run/ca.
+      - ./certs/ca:/run/ca:ro
+      # Znuny trust material — see the identical mount on app above.
+      - ./certs/znuny_ca:/run/znuny_tls_ca:ro
+      # GLPI trust material — see the identical mount on app above.
+      - ./certs/glpi_ca:/run/glpi_tls_ca:ro
+    # Optional local LLM bindings are added by docker-compose.ai.yml.
+    profiles:
+      - full
+
+# ------------------------------------------------------------------ #
+# Optional AI support is defined in docker-compose.ai.yml.             #
+# Start the normal stack with:                                         #
+#   docker compose -f docker-compose.yml --profile full up -d    #
+# Add the local LLM with:                                              #
+#   docker compose -f docker-compose.yml -f docker-compose.ai.yml \
+#     --profile full up -d                                             #
+# ------------------------------------------------------------------ #
+networks:
+  backend:
+    driver: bridge
+    internal: true   # DB-facing network — no outbound internet
+  egress:
+    driver: bridge    # outbound internet for feed downloads (VulnCheck API, HuggingFace)
+  dbadmin:            # In dev phaze - for db connection on host
+    driver: bridge

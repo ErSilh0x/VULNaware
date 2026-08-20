@@ -1,0 +1,22 @@
+# Optional Docker Model Runner overlay for Vulnaware.
+# Requires Docker Compose 2.38+ and Docker Model Runner enabled.
+
+services:
+  app:
+    models:
+      vulnaware-llm:
+        endpoint_var: VULNAWARE_AI_BASE_URL
+        model_var: VULNAWARE_AI_MODEL
+
+  worker:
+    models:
+      vulnaware-llm:
+        endpoint_var: VULNAWARE_AI_BASE_URL
+        model_var: VULNAWARE_AI_MODEL
+
+models:
+  vulnaware-llm:
+    # Closest valid 4B quantized Qwen3 tag on Docker Hub.
+    # The original ai/qwen3:4b-Q4_K_M tag does not exist.
+    model: ai/qwen3:4B-UD-Q4_K_XL
+    context_size: 4096

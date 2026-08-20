@@ -1,0 +1,24 @@
+services:
+  gmp-ssh:
+    build:
+      context: ./gmp-ssh
+    restart: unless-stopped
+    environment:
+      GMP_SSH_USERNAME: "${GMP_SSH_USERNAME:?Set GMP_SSH_USERNAME in .env}"
+      GMP_SSH_PASSWORD: "${GMP_SSH_PASSWORD:?Set GMP_SSH_PASSWORD before starting gmp-ssh}"
+    ports:
+      - "0.0.0.0:2222:22"
+    volumes:
+      - gvmd_socket_vol:/run/gvmd
+      - gmp_ssh_host_keys:/etc/ssh/host_keys
+    depends_on:
+      gvmd:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /run/gvmd/gvmd.sock"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gmp_ssh_host_keys:

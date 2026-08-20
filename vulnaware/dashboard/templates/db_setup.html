@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ title }} — Vulnaware</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">
+      <h1>VULN<span style="color:#8b949e;font-weight:normal">aware</span></h1>
+      <p>Vulnerability Prioritisation Engine</p>
+    </div>
+
+    <div class="alert alert-warning" role="alert">{{ title }}</div>
+
+    <p style="color:var(--text-dim);font-size:0.9em;margin:0 0 12px">{{ message }}</p>
+
+    <pre style="background:var(--bg-hover,#161b22);border:1px solid rgba(139,148,158,0.25);
+                border-radius:6px;padding:12px;overflow-x:auto;font-size:0.82em;
+                line-height:1.5;margin:0">{{ commands }}</pre>
+
+    <p style="color:var(--text-dim);font-size:0.82em;margin:12px 0 0">
+      Reload this page once the step above completes.
+    </p>
+  </div>
+</div>
+</body>
+</html>

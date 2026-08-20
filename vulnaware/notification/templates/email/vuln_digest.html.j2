@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vulnaware Alert: {{ findings | length }} new finding(s)</title>
+<style>
+  body { font-family: monospace; background: #0d1117; color: #c9d1d9; margin: 0; padding: 24px; }
+  .header { border-bottom: 2px solid #30363d; padding-bottom: 16px; margin-bottom: 24px; }
+  .header h1 { color: #58a6ff; font-size: 1.4em; margin: 0 0 4px 0; }
+  .header p { color: #8b949e; margin: 0; font-size: 0.9em; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+  th { background: #161b22; color: #8b949e; text-align: left; padding: 8px 12px;
+       border-bottom: 1px solid #30363d; font-weight: normal; text-transform: uppercase;
+       letter-spacing: 0.05em; }
+  td { padding: 8px 12px; border-bottom: 1px solid #21262d; vertical-align: top; }
+  tr:hover td { background: #161b22; }
+  .sev-critical { color: #ff4444; font-weight: bold; }
+  .sev-high     { color: #ff8c00; font-weight: bold; }
+  .sev-medium   { color: #ffd700; }
+  .sev-low      { color: #58a6ff; }
+  .score { font-weight: bold; color: #e6edf3; }
+  .badge { display: inline-block; border-radius: 3px; padding: 1px 5px;
+           font-size: 0.78em; margin-right: 3px; }
+  .badge-kev        { background: #3d1f1f; color: #ff4444; }
+  .badge-trending   { background: #3d1f1f; color: #ff4444; }
+  .badge-ransomware { background: #3d2b1f; color: #ff8c00; }
+  .badge-exploit    { background: #2d2d1a; color: #ffd700; }
+  .bdu { color: #8b949e; font-size: 0.88em; }
+  .asset { font-family: monospace; color: #79c0ff; }
+  .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #30363d;
+            color: #484f58; font-size: 0.8em; }
+  a { color: #58a6ff; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🔴 Vulnaware — {{ findings | length }} new finding(s) require attention</h1>
+  <p>Generated: {{ generated_at }}</p>
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>CVE</th>
+      <th>Score</th>
+      <th>Severity</th>
+      <th>Asset</th>
+      <th>Component</th>
+      <th>Flags</th>
+      <th>First Seen</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for f in findings %}
+  <tr>
+    <td><strong>{{ f.cve or "—" }}</strong>
+      {# Alternate identifiers for the same vulnerability, not threat signals,
+         so they belong in the CVE column — the same placement as the
+         dashboard findings table. #}
+      {% if f.bdu_ids %}<br><span class="bdu">{{ f.bdu_ids | join(', ') }}</span>{% endif %}
+    </td>
+    <td><span class="score">{{ "%.1f"|format(f.priority_score) }}</span></td>
+    <td><span class="sev-{{ f.severity | lower }}">{{ f.severity | upper }}</span></td>
+    <td>
+      {% if hide_assets %}
+        <span class="asset">[HIDDEN]</span>
+      {% else %}
+
+        {% if f.hostname %}
+          <span class="asset">{{ f.hostname }}</span>
+        {% endif %}
+
+        {% if f.fqdn and f.fqdn != f.hostname %}
+          {% if f.hostname %}<br>{% endif %}
+          <span class="asset">{{ f.fqdn }}</span>
+        {% endif %}
+
+        {% if f.ip and f.ip != f.hostname and f.ip != f.fqdn %}
+          {% if f.hostname or f.fqdn %}<br>{% endif %}
+          <small>{{ f.ip }}</small>
+        {% endif %}
+
+        {% if not f.hostname and not f.fqdn and not f.ip %}
+          —
+        {% endif %}
+
+      {% endif %}
+    </td>
+    <td>{{ (f.vulnerable_component or "—") | truncate(60, true, "…") }}</td>
+    <td>
+      {# Same tag set as the dashboard: CISA's federal catalogue and
+         VulnCheck's broader list are distinct facts, and Exploit follows KEV
+         membership from either source. #}
+      {% if f.kev_sources and 'cisa_kev' in f.kev_sources %}<span class="badge badge-kev">CISA KEV</span>{% endif %}
+      {% if f.kev_sources and 'vulncheck_kev' in f.kev_sources %}<span class="badge badge-kev">KEV</span>{% endif %}
+      {% if f.is_kev %}<span class="badge badge-exploit">Exploit</span>{% endif %}
+      {% if f.is_trending %}<span class="badge badge-trending">Trending</span>{% endif %}
+      {% if f.known_ransomware %}<span class="badge badge-ransomware">Ransomware</span>{% endif %}
+    </td>
+    <td>{{ f.first_seen.strftime("%Y-%m-%d") if f.first_seen else "—" }}</td>
+  </tr>
+  {% if f.ai_summary %}
+  <tr>
+    <td colspan="7"><small><em>🤖 {{ f.ai_summary }}</em></small></td>
+  </tr>
+  {% endif %}
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="footer">
+  Vulnaware &mdash; Vulnerability Prioritisation &amp; Awareness Engine<br>
+  This message was sent automatically. Do not reply.
+</div>
+</body>
+</html>

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ f.cve or f.identity_fp[:12] }} — Vulnaware{% endblock %}
+
+{#- Server-rendered confirmation step for the only destructive action on the
+    dashboard.
+
+    Not a javascript confirm(): the app sends `script-src 'none'` (see the CSP
+    in dashboard/app.py), which blocks inline event handlers, so an onsubmit
+    guard would silently never fire and a single click would delete the row.
+    This page needs no script at all. -#}
+
+{% block content %}
+<div style="margin-bottom:16px;">
+  <a href="{{ url_for('vuln_card.detail', identity_fp=f.identity_fp) }}"
+     class="btn btn-secondary btn-sm">← Back to the finding</a>
+</div>
+
+<div class="card" style="max-width:720px;">
+  <p class="card-title">Delete this finding?</p>
+
+  <div class="detail-row">
+    <span class="detail-label">CVE</span>
+    <span class="detail-value mono">{{ f.cve or "—" }}</span>
+  </div>
+  <div class="detail-row">
+    <span class="detail-label">Asset</span>
+    <span class="detail-value mono">{{ f.asset_key or "—" }}</span>
+  </div>
+  <div class="detail-row">
+    <span class="detail-label">Severity</span>
+    <span class="detail-value">
+      <span class="sev {{ f.severity | sev_class }}">{{ f.severity or "?" }}</span>
+    </span>
+  </div>
+  {% if f.vulnerable_component %}
+  <div class="detail-row">
+    <span class="detail-label">Component</span>
+    <span class="detail-value">{{ f.vulnerable_component }}</span>
+  </div>
+  {% endif %}
+
+  <p class="text-muted" style="margin:16px 0 0; font-size:0.92em;">
+    The row is removed from the database and the scanner import will not put it
+    back <strong>while it stays as it is</strong>. If its severity, CVSS score
+    or remediation text changes, the finding returns on the next import — so
+    this hides a finding as it stands today, never a finding that gets worse.
+  </p>
+
+  {#- The one consequence an analyst cannot see from the card. _delete_stale
+      deliberately refuses to remove ticketed findings for exactly this reason;
+      a human asking for it is a different matter, but they should be told. -#}
+  {% if f.ticket_id or f.itsm_sent or f.telegram_sent or f.email_sent %}
+  <div class="banner banner-err" style="margin-top:16px;">
+    This finding has already been acted on.
+    {% if f.ticket_id %}
+    It is on ticket <strong>{{ f.ticket_ref or f.ticket_id }}</strong>; deleting it here does
+    <strong>not</strong> close that ticket, and if it is the last ticketed
+    finding on this host the next ITSM run will open a second one.
+    {% elif f.itsm_sent %}
+    A ticket was raised for its host; deleting it here does not close that ticket.
+    {% endif %}
+    {% if f.telegram_sent or f.email_sent %}
+    A notification has already been sent for it.
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="action-bar" style="margin-top:20px;">
+    <form method="POST" action="{{ url_for('actions.delete', identity_fp=f.identity_fp) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-danger">Yes, delete this finding</button>
+    </form>
+    <a href="{{ url_for('vuln_card.detail', identity_fp=f.identity_fp) }}"
+       class="btn btn-secondary">Cancel</a>
+  </div>
+</div>
+{% endblock %}

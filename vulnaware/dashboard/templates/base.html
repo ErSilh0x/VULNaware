@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Vulnaware{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="layout">
+  {% block navbar %}
+  <nav class="navbar">
+    <a class="navbar-brand" href="{{ url_for('findings.index') }}">
+      VULN<span>aware</span>
+    </a>
+    <div class="navbar-spacer"></div>
+    {# Manual mode stops all scheduled sending, so without this an analyst has
+       no way to tell the difference between "nothing is due" and "nothing will
+       ever go out on its own". #}
+    {% if manual_mode %}
+    <span class="mode-badge" title="Automatic notifications and tickets are off — dispatch from the vulnerability card">MANUAL</span>
+    {% endif %}
+    <span class="navbar-user">{{ username }}</span>
+    <form method="POST" action="{{ url_for('login.logout') }}" style="margin:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-secondary btn-sm">Log out</button>
+    </form>
+  </nav>
+  {% endblock %}
+
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

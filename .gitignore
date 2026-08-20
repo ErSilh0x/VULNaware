@@ -1,0 +1,136 @@
+# Vulnaware .gitignore — whitelist model.
+# Everything is ignored by default; only explicitly allowed paths are tracked.
+
+# ── Step 1: ignore everything ───────────────────────────────────────────────
+*
+
+# ── Step 2: allow directories (git must descend to check contents) ──────────
+!*/
+
+# ── Step 3: allow source and config file types ──────────────────────────────
+!*.py
+!*.yaml
+!*.yml
+!*.txt
+!*.ini
+!*.md
+!*.html
+!*.css
+!*.j2
+!*.mako
+!*.toml
+!*.sh
+!Dockerfile
+!LICENSE
+!.gitignore
+!.dockerignore
+!.gitattributes
+!.gitkeep
+!*.example
+!docs/greenbone_setup/gmp-ssh/sshd_config
+
+# CSVs are NOT whitelisted by extension: every CSV in this repo is either
+# operator scanner output (sensitive host/vuln data) or bulk feed data.
+# The one reference sample is allowed explicitly.
+!vulnaware/vuln_scanners/MaxpatrolVM/example_csv.csv
+!vulnaware/vuln_scanners/Nessus/example_csv.csv
+!vulnaware/vuln_scanners/Greenbone/example_csv.csv
+#!vulnaware/vuln_scanners/custom_csv/example_csv_custom.csv # Ignore for now
+#!vulnaware/vuln_scanners/custom_csv/example_csv_custom2.csv
+#!vulnaware/vuln_scanners/custom_csv/example_csv_custom3.csv
+
+# Images live only in docs/img/, where the operator docs reference them.
+# Elsewhere in the tree a PNG would be scanner or design material, not source.
+!docs/img/*.png
+
+# ── Step 4: re-ignore build / runtime / tooling artifacts ───────────────────
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+ENV/
+*.egg-info/
+dist/
+build/
+.tox/
+.eggs/
+.DS_Store
+*.log
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ── Step 5: re-ignore secrets ────────────────────────────────────────────────
+.env
+*.env.tmp
+# The live operator config: internal hosts/IPs, ITSM tenant URLs, mail
+# addresses. Repo is public — vulnaware/config.example.yaml (sanitised) is
+# the tracked template; copy it to config.yaml on first run.
+vulnaware/config.yaml
+# certs/ holds the dashboard TLS pair (secret) and ca/ holds operator CA
+# material — all of it stays out. Only the empty certs/ca/ folder is tracked,
+# via .gitkeep: docker-compose bind-mounts it, and a missing host dir would be
+# created root-owned and unreadable by the container.
+certs/*
+!certs/ca/
+certs/ca/*
+!certs/ca/.gitkeep
+# certs/znuny_ca/ is the same pattern, one level up: the Znuny ITSM's
+# self-signed/internal CA (itsm.znuny.tls_ca_path).
+!certs/znuny_ca/
+certs/znuny_ca/*
+!certs/znuny_ca/.gitkeep
+# certs/glpi_ca/ — same pattern again, the GLPI ITSM's self-signed/internal
+# CA (itsm.glpi.tls_ca_path).
+!certs/glpi_ca/
+certs/glpi_ca/*
+!certs/glpi_ca/.gitkeep
+
+# ── Step 6: re-ignore runtime data volumes (mounted, not source) ─────────────
+data/
+# The Postgres cluster (docker-compose bind-mounts it here). Already caught
+# incidentally by Step 1 — no file in a live cluster happens to carry a
+# whitelisted extension — but that's luck, not intent; state it explicitly.
+vulnaware/db/pgdata/
+
+# ── Step 7: re-ignore reference / design material (read-only, not source) ────
+3rdResources/
+
+# ── Step 8: re-ignore bulk feed data (binary blobs, mounted as volumes) ──────
+vulnaware/vuln_feeds/vulncheck/
+vulnaware/vuln_feeds/cisa_kev/
+vulnaware/vuln_feeds/fstec_bdu/
+
+# ── Step 9: re-ignore maintainer-local material (kept on disk, never published;
+# none of it is in the Docker build context — see .dockerignore) ────────────
+/tests/
+/PROJECT_PLAN.md
+/CLAUDE.md
+.claude/
+/airgaped/
+/innovations_and_ai.md
+
+# ── Step 10: re-ignore scanner drop folder CONTENTS (operator CSVs — sensitive
+# host/vuln data). Belt-and-braces: CSVs are no longer whitelisted by
+# extension, but this keeps the drop folders closed if that ever changes. The
+# folders themselves stay in the repo via a tracked .gitkeep — docker-compose
+# bind-mounts them, and a missing host dir would be created root-owned. ──────
+vulnaware/vuln_scanners/MaxpatrolVM/vuln_import/*
+!vulnaware/vuln_scanners/MaxpatrolVM/vuln_import/.gitkeep
+vulnaware/vuln_scanners/custom_csv/vuln_import/*
+!vulnaware/vuln_scanners/custom_csv/vuln_import/.gitkeep
+vulnaware/vuln_scanners/Nessus/vuln_import/*
+!vulnaware/vuln_scanners/Nessus/vuln_import/.gitkeep
+vulnaware/vuln_scanners/Greenbone/vuln_import/*
+!vulnaware/vuln_scanners/Greenbone/vuln_import/.gitkeep
+
+# SSH known_hosts for the GMP-over-SSH bridge — a real, host-specific pinned
+# key, not source. The directory itself stays tracked via .gitkeep so the
+# docker-compose bind mount always has something to mount.
+vulnaware/vuln_scanners/Greenbone/ssh/*
+!vulnaware/vuln_scanners/Greenbone/ssh/.gitkeep

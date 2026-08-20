@@ -1,0 +1,169 @@
+mode: auto
+timezone: UTC
+database:
+  host: localhost
+  port: 5432
+  name: vulnaware
+logging:
+  format: json
+  level: INFO
+scanner:
+  delete_after_import: true
+  maxpatrol:
+    import_dir: vulnaware/vuln_scanners/MaxpatrolVM/vuln_import
+    export_filename: maxpatrol_export.csv
+    api:
+      enabled: false
+      host: ''
+      api_port: 3334
+      front_port: 443
+      group_id: ''
+      sleep_time: 10
+      verify_tls: false
+      ca_path: ''
+      export_timeout_seconds: 900
+  custom_csv:
+    import_dir: vulnaware/vuln_scanners/custom_csv/vuln_import
+  nessus:
+    import_dir: vulnaware/vuln_scanners/Nessus/vuln_import
+    export_filename: nessus_export.csv
+    scans_folder: Vulnaware
+    api:
+      enabled: false
+      host: scanner.example.local
+      port: 8834
+      sleep_time: 10
+      verify_tls: false
+      ca_path: ''
+      export_timeout_seconds: 900
+  greenbone:
+    import_dir: vulnaware/vuln_scanners/Greenbone/vuln_import
+    export_filename: greenbone_export.csv
+    min_qod: 70
+    api:
+      enabled: false
+      host: scanner.example.local
+      ssh_port: 2222
+      tag: Vulnaware
+      ssh_known_hosts_file: ''
+      export_timeout_seconds: 900
+feeds:
+  cache_dir: vulnaware/vuln_feeds
+  download_dir: vulnaware/vuln_feeds
+  retry_minutes: 30
+  vulncheck:
+    api_base: https://api.vulncheck.com/v3
+  cisa_kev:
+    enabled: true
+    cadence_hours: 6
+    url: https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json
+  vulncheck_kev:
+    enabled: true
+    cadence_hours: 12
+    download: true
+    index: vulncheck-kev
+    file: ''
+  vulncheck_nvd:
+    enabled: true
+    cadence_hours: 12
+    download: true
+    index: nist-nvd2
+    dir: ''
+  fstec_bdu:
+    enabled: true
+    cadence_hours: 12
+    hf_dataset: CIRCL/Vulnerability-FSTEC
+    hf_split: train
+    url: ''
+prioritisation:
+  eligible_severities:
+  - critical
+  - high
+  score_weights:
+    kev_bonus: 3.0
+    trending_bonus: 2.0
+    ransomware_bonus: 1.0
+    exploit_bonus: 1.0
+notifications:
+  batch_size: 200
+  telegram:
+    enabled: false
+    rate_limit_per_minute: 20
+    hide_assets: false
+  email:
+    enabled: false
+    smtp_host: mail.example.local
+    smtp_port: 25
+    tls_mode: none
+    from_address: vulnaware@example.com
+    to_addresses:
+    - soc@example.com
+    ops_to_addresses:
+    - soc@example.com
+    tls_ca_path: /run/ca
+    tls_verify: true
+    tls_check_hostname: true
+itsm:
+  jira:
+    enabled: false
+    base_url: https://your-tenant.atlassian.net
+    project_key: PATCH
+    request_type: Vulnerability
+    api_version: 3
+  osTicket:
+    enabled: false
+    base_url: http://itsm.example.local:8081
+    from_name: Vulnaware
+    from_email: vulnaware@example.com
+    topic_id: 12
+    priority_ids: critical=3,high=3
+  znuny:
+    enabled: false
+    base_url: https://itsm.example.local:8443
+    webservice: GenericTicketConnectorREST
+    queue: Raw
+    state: new
+    type: ''
+    customer_user: root@localhost
+    priority_names: critical=4 high,high=4 high,medium=3 normal
+    tls_ca_path: /run/znuny_tls_ca
+    tls_verify: true
+    tls_check_hostname: false
+  glpi:
+    enabled: false
+    base_url: https://itsm.example.local:8440
+    entities_id: 0
+    itilcategories_id: 0
+    type: incident
+    urgency_names: critical=5,high=4,medium=3,low=2,info=1
+    tls_ca_path: /run/glpi_tls_ca
+    tls_verify: true
+    tls_check_hostname: false
+dashboard:
+  tls_cert: /run/secrets/vulnaware.crt
+  tls_key: /run/secrets/vulnaware.key
+  bind_host: 127.0.0.1
+  bind_port: 443
+  session_lifetime: 28800
+ai:
+  enabled: false
+  model: ai/qwen3:4B-UD-Q4_K_XL
+  base_url: http://model-runner.docker.internal/engines/v1
+  language: ru
+  max_tokens: 512
+  temperature: 0.3
+  timeout_seconds: 40
+  max_calls_per_run: 100
+scheduling:
+  scanner_import_interval_minutes: 3
+  prioritise_interval_minutes: 5
+  notify_interval_hours: 1
+  itsm_interval_hours: 2
+proxy:
+  url: SOCKS5h://proxy.example.local:1081
+  feeds:
+    enabled: false
+  telegram:
+    enabled: false
+  itsm:
+    enabled: false

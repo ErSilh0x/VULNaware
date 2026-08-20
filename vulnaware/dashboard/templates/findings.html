@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% import "_macros.html" as macros %}
+{% block title %}Dashboard — Vulnaware{% endblock %}
+
+{% block content %}
+{#- Delete redirects here rather than to the card it just removed, so the
+    outcome banner has to render on this page too. -#}
+{{ macros.banner(result_code) }}
+
+<div class="card">
+  <div style="display:flex; align-items:center; gap:16px; margin-bottom:16px;">
+    <h2 class="card-title mb-0" style="border:none;padding:0;">
+      Priority Findings
+      <span class="text-dim" style="font-size:0.8em;font-weight:normal;">
+        &nbsp;{{ total_count }} total
+      </span>
+    </h2>
+  </div>
+
+  <form method="GET" action="{{ url_for('findings.index') }}" class="search-bar">
+    <input type="search" name="q" value="{{ query }}"
+           placeholder="Search CVE, IP, FQDN, hostname, BDU…"
+           style="max-width:400px;">
+    {# Carry the ordering through a search, or every search silently resets it. #}
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <input type="hidden" name="dir" value="{{ dir }}">
+    <button type="submit" class="btn btn-secondary">Search</button>
+    {% if query %}
+    <a href="{{ url_for('findings.index') }}" class="btn btn-secondary">Clear</a>
+    {% endif %}
+  </form>
+
+  {% if findings %}
+  <div class="table-container">
+    <table>
+      {#- Sortable header. Clicking the active column flips direction;
+          clicking another starts it descending, which is what you want for
+          scores and dates. The search term is carried through, and page
+          resets to 1 because page 7 of the old order means nothing in the
+          new one. Flags is not sortable: it is a derived label set, not a
+          column. -#}
+      {% macro sort_th(key, label, style="") %}
+        {% set active = (sort == key) %}
+        {% set next_dir = "asc" if (active and dir == "desc") else "desc" %}
+        <th {% if style %}style="{{ style }}"{% endif %}>
+          <a class="th-sort{% if active %} th-sort-active{% endif %}"
+             href="{{ url_for('findings.index', q=query or None, sort=key, dir=next_dir) }}">
+            {{ label }}<span class="th-arrow">{% if active %}{{ "▼" if dir == "desc" else "▲" }}{% endif %}</span>
+          </a>
+        </th>
+      {% endmacro %}
+      <thead>
+        <tr>
+          {{ sort_th("cve", "CVE", "white-space:nowrap; min-width:120px;") }}
+          {{ sort_th("score", "Score") }}
+          {{ sort_th("severity", "Severity") }}
+          {{ sort_th("asset", "Asset") }}
+          {{ sort_th("component", "Component") }}
+          <th>Flags</th>
+          {{ sort_th("cvss", "CVSS") }}
+          {{ sort_th("notified", "Notified", "white-space:nowrap; min-width:90px;") }}
+          {{ sort_th("first_seen", "First Seen") }}
+        </tr>
+      </thead>
+      <tbody>
+      {% for f in findings %}
+      <tr>
+        <td style="white-space:nowrap; min-width:120px;">
+          <a class="cell-cve" href="{{ url_for('vuln_card.detail', identity_fp=f.identity_fp) }}">
+            {{ f.cve or "—" }}
+          </a>
+          {# BDU ids sit under the CVE, the way the Asset column carries the IP
+             under the asset key. They are alternate identifiers for the same
+             vulnerability, so this is the column they belong in.
+             A BDU-keyed finding has no CVE and shows its BDU id in the link
+             above, so its own id is dropped from this line — repeating it
+             would say the same thing twice. #}
+          {% set aliases = f.bdu_ids | reject("equalto", f.cve) | list if f.is_bdu_only else f.bdu_ids %}
+          {% if aliases %}
+          <br><span class="text-dim" style="font-size:0.88em;">{{ aliases | join(', ') }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% set s = f.priority_score | float %}
+          <span class="score {% if s >= 12 %}score-high{% elif s >= 9 %}score-medium{% else %}score-low{% endif %}">
+            {{ f.priority_score | score_fmt }}
+          </span>
+        </td>
+        <td><span class="sev {{ f.severity | sev_class }}">{{ f.severity or "?" }}</span></td>
+        <td class="cell-asset">
+          {% if f.hostname %}
+            {{ f.hostname }}
+          {% endif %}
+
+          {% if f.fqdn and f.fqdn != f.hostname %}
+            {% if f.hostname %}<br>{% endif %}
+            {{ f.fqdn }}
+          {% endif %}
+
+          {% if f.ip and f.ip != f.hostname and f.ip != f.fqdn %}
+            {% if f.hostname or f.fqdn %}<br>{% endif %}
+            <span class="text-muted" style="font-size:0.88em;">
+              {{ f.ip }}
+            </span>
+          {% endif %}
+
+          {% if not f.hostname and not f.fqdn and not f.ip %}
+            —
+          {% endif %}
+        </td>
+        <td class="text-muted" style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+          {{ (f.vulnerable_component or "—")[:60] }}
+        </td>
+        <td>
+          {# Same tag set as the vuln card — see the comment there. #}
+          {% if f.kev_sources and 'cisa_kev' in f.kev_sources %}<span class="badge badge-kev">CISA KEV</span>{% endif %}
+          {% if f.kev_sources and 'vulncheck_kev' in f.kev_sources %}<span class="badge badge-kev">KEV</span>{% endif %}
+          {% if f.is_kev %}<span class="badge badge-exploit">Exploit</span>{% endif %}
+          {% if f.is_trending %}<span class="badge badge-trending">Trending</span>{% endif %}
+          {% if f.known_ransomware %}<span class="badge badge-ransomware">Ransomware</span>{% endif %}
+          {% if f.stale_feeds %}
+          <span class="stale-warning" title="Stale feeds: {{ f.stale_feeds | join(', ') }}">⚠ HOLD</span>
+          {% endif %}
+        </td>
+        <td class="cell-mono text-muted" style="white-space:nowrap;">
+          {# See the vuln card: 0.0 is a score, not a missing one. #}
+          {% if f.cvss_score is not none %}
+          {{ "%.1f"|format(f.cvss_score | float) }}
+          <span class="text-dim" style="font-size:0.85em;">v{{ f.cvss_version }}</span>
+          {% else %}—{% endif %}
+        </td>
+        <td style="white-space:nowrap; min-width:90px;">
+          {% if f.telegram_sent %}<span class="badge badge-sent" title="Telegram">TG</span>{% endif %}
+          {% if f.email_sent %}<span class="badge badge-sent" title="Email">✉️</span>{% endif %}
+          {% if f.itsm_sent %}<span class="badge badge-sent" title="ITSM Ticket">🎫</span>{% endif %}
+        </td>
+        <td class="text-muted cell-mono" style="white-space:nowrap; font-size:0.85em;">
+          {{ f.first_seen | strftime("%Y-%m-%d") }}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if total_pages > 1 %}
+  <div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ url_for('findings.index', q=query, sort=sort, dir=dir, page=page-1) }}">&laquo; Prev</a>
+    {% else %}
+    <span class="disabled">&laquo; Prev</span>
+    {% endif %}
+
+    {% set start = [1, page-2] | max %}
+    {% set end   = [total_pages, page+2] | min %}
+    {% if start > 1 %}
+    <a href="{{ url_for('findings.index', q=query, sort=sort, dir=dir, page=1) }}">1</a>
+    {% if start > 2 %}<span class="text-dim">…</span>{% endif %}
+    {% endif %}
+
+    {% for p in range(start, end+1) %}
+    {% if p == page %}
+    <span class="current">{{ p }}</span>
+    {% else %}
+    <a href="{{ url_for('findings.index', q=query, sort=sort, dir=dir, page=p) }}">{{ p }}</a>
+    {% endif %}
+    {% endfor %}
+
+    {% if end < total_pages %}
+    {% if end < total_pages - 1 %}<span class="text-dim">…</span>{% endif %}
+    <a href="{{ url_for('findings.index', q=query, sort=sort, dir=dir, page=total_pages) }}">{{ total_pages }}</a>
+    {% endif %}
+
+    {% if page < total_pages %}
+    <a href="{{ url_for('findings.index', q=query, sort=sort, dir=dir, page=page+1) }}">Next &raquo;</a>
+    {% else %}
+    <span class="disabled">Next &raquo;</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <div class="no-findings">
+    {% if query %}
+    No results for <strong>{{ query }}</strong>.
+    {% else %}
+    No prioritised findings yet.
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

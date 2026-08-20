@@ -1,0 +1,2 @@
+python-gvm>=27,<28
+python-dotenv>=1,<2

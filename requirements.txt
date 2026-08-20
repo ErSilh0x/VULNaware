@@ -1,0 +1,48 @@
+# Vulnaware — Python 3.13
+# Pin to exact majors; patch versions resolved by pip at install time.
+
+# Database
+sqlalchemy>=2.0,<3
+alembic>=1.9,<2
+psycopg[binary]>=3.1,<4
+
+# Config
+pyyaml>=6.0,<7
+python-dotenv>=0.19,<2
+
+# IANA tz database for zoneinfo (the `timezone` setting). Stdlib zoneinfo
+# reads the system database when present and falls back to this package —
+# a slim base image is not guaranteed to ship one.
+tzdata>=2024.1
+
+# Security (dashboard auth)
+argon2-cffi>=21,<25
+
+# Dashboard (Phase 4)
+flask>=2.3,<4
+jinja2>=3.0,<4     # also used by notification renderer; Flask dep but explicit
+
+# Scheduling (Phase 5)
+apscheduler>=3.10,<4
+
+# Data handling (scanner ingestion — Phase 1, declared here for single dep file)
+pandas>=2.0,<3
+
+# FSTEC BDU feed — loads the CIRCL/Vulnerability-FSTEC Parquet dataset
+# (vulnaware/vuln_feeds/fstec_bdu.py, Phase 2)
+datasets>=2.19,<4
+
+# MaxPatrol VM API export (vulnaware/vuln_scanners/MaxpatrolVM/lib/ptvm.py, Phase 1)
+requests>=2.31,<3
+
+# Greenbone/OpenVAS API export over GMP (vulnaware/vuln_scanners/Greenbone/,
+# Phase 1) — pulls in lxml, paramiko (SSH connections, unused) and httpx.
+python-gvm>=27,<28
+
+# SOCKS proxy support (vulnaware/net_proxy.py) — lazily imported, only
+# exercised when proxy.url is a socks:// URL; also enables socks in requests.
+PySocks>=1.7,<2
+
+# Testing
+pytest>=7.4,<9
+pytest-cov>=4.0,<6

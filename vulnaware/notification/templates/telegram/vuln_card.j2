@@ -1,0 +1,45 @@
+{% set sev_icon = {"critical": "🔴", "high": "🟠", "medium": "🟡", "low": "🔵"} %}
+{% set icon = sev_icon.get(severity | lower, "⚪") %}
+<b>{{ icon }} {{ severity | upper }} {{ cve or "CVE-???" }}</b>  |  Score: <b>{{ "%.1f"|format(priority_score) }}</b>
+{% if bdu_ids %}
+{{ bdu_ids | join("  ") }}
+{% endif %}
+{% if tags %}
+
+{{ tags | join("  ") }}
+{% endif %}
+{% if not hide_assets %}
+
+🚨 <b>Asset</b>
+{% if hostname %}
+Host: <code>{{ hostname }}</code>
+{% endif %}
+{% if fqdn and fqdn != hostname %}
+FQDN: <code>{{ fqdn }}</code>
+{% endif %}
+{% if ip and ip != hostname and ip != fqdn %}
+IP: <code>{{ ip }}</code>
+{% endif %}
+{% if not hostname and not fqdn and not ip %}
+<code>—</code>
+{% endif %}
+{% else %}
+
+🚨 <code>[HIDDEN]</code>
+{% endif %}
+{% if vulnerable_component %}
+
+📦 {{ vulnerable_component | truncate(80, true, "…") }}
+{% endif %}
+{% if description %}
+
+<i>{{ description | truncate(300, true, "…") }}</i>
+{% endif %}
+{% if patch %}
+
+🛠️ {{ patch | truncate(200, true, "…") }}
+{% endif %}
+{% if ai_analysis %}
+
+🤖 <i>{{ ai_analysis | truncate(500, true, "…") }}</i>
+{% endif %}

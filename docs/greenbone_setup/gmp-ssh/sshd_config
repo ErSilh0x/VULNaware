@@ -1,0 +1,26 @@
+Port 22
+ListenAddress 0.0.0.0
+
+HostKey /etc/ssh/host_keys/ssh_host_ed25519_key
+HostKey /etc/ssh/host_keys/ssh_host_rsa_key
+
+PermitRootLogin no
+
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PubkeyAuthentication no
+AuthenticationMethods password
+
+AllowAgentForwarding no
+AllowTcpForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+PermitTTY no
+PermitUserEnvironment no
+PermitOpen none
+
+PrintMotd no
+Subsystem sftp internal-sftp
+
+ForceCommand /usr/local/bin/gmp-shell.sh

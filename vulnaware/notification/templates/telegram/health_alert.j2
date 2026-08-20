@@ -1,0 +1,18 @@
+{% if recovered %}✅ <b>Vulnaware System Recovered</b>{% else %}⚠️ <b>Vulnaware System Alert</b>{% endif %}
+
+<b>Event:</b> {{ event_type }}
+<b>Time:</b> {{ event_time }}
+
+{% if affected_feeds %}
+<b>Affected feeds:</b>
+{% for feed in affected_feeds %}
+  • {{ feed }}
+{% endfor %}
+
+{% endif %}
+{% if message %}
+{{ message }}
+{% endif %}
+{% if held_count is defined and held_count %}
+<b>Findings on HOLD:</b> {{ held_count }} (pending feed recovery)
+{% endif %}

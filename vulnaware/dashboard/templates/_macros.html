@@ -1,0 +1,39 @@
+{#- Shared template helpers.
+
+    banner(code) renders the outcome of an action button.  The routes redirect
+    with a short *code* and the message text lives here, so nothing from the
+    query string is ever echoed into the page — an unknown code renders no
+    banner at all.
+
+    The keys must stay in step with actions.RESULT_CODES, which is the single
+    source of truth for what a route may return; a parity test asserts both
+    directions, so a new code with no message here fails the suite rather than
+    rendering a blank page.
+-#}
+{% set RESULTS = {
+  "tg_sent":            ("ok",  "Telegram card sent."),
+  "tg_disabled":        ("err", "Telegram is disabled in settings."),
+  "tg_unconfigured":    ("err", "Telegram bot token or chat id is not configured."),
+  "tg_failed":          ("err", "Telegram send failed — check the worker log."),
+  "email_sent":         ("ok",  "Email sent."),
+  "email_disabled":     ("err", "Email is disabled in settings."),
+  "email_unconfigured": ("err", "SMTP host or recipients are not configured."),
+  "email_failed":       ("err", "Email send failed — check the worker log."),
+  "itsm_sent":          ("ok",  "Ticket created or updated for this host."),
+  "itsm_disabled":      ("err", "No ITSM platform is enabled in settings."),
+  "itsm_unconfigured":  ("err", "ITSM base URL or API credentials are missing."),
+  "itsm_resolve_failed":("err", "Could not resolve the JSM service desk or request type."),
+  "itsm_failed":        ("err", "Ticket push failed — check the worker log."),
+  "itsm_linked":        ("ok",  "This host already has a ticket — the finding was attached to it. This platform does not update existing tickets."),
+  "itsm_ambiguous":     ("err", "More than one ITSM platform is enabled — enable exactly one."),
+  "deleted":            ("ok",  "Finding deleted. It stays away while it remains unchanged."),
+  "delete_failed":      ("err", "Delete failed — nothing was removed."),
+  "not_found":          ("err", "That finding no longer exists — nothing was sent."),
+} %}
+
+{% macro banner(code) %}
+  {%- set outcome = RESULTS.get(code) -%}
+  {%- if outcome %}
+<div class="banner banner-{{ outcome[0] }}">{{ outcome[1] }}</div>
+  {%- endif %}
+{% endmacro %}

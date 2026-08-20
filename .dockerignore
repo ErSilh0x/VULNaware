@@ -1,0 +1,64 @@
+# Vulnaware .dockerignore — whitelist model.
+# Everything is excluded from the build context by default;
+# only what the image actually needs is explicitly allowed.
+
+# ── Step 1: exclude everything ───────────────────────────────────────────────
+*
+
+# ── Step 2: allow the application package ────────────────────────────────────
+!vulnaware/
+
+# ── Step 3: allow root build and entrypoint files ─────────────────────────────
+!requirements.txt
+!alembic.ini
+!run_config.py
+
+# ── Step 4: re-exclude dev / test artifacts inside vulnaware/ ────────────────
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.egg-info/
+**/.DS_Store
+**/.claude/
+
+# config.yaml holds the live operator environment (internal hosts, ITSM
+# tenants, mail addresses). All services bind-mount the real file read-only
+# over this path at runtime (docker-compose.yml), so baking a copy into the
+# image only leaks operator config into the image itself and the air-gap tarball.
+vulnaware/config.yaml
+
+# The Postgres cluster is a bind-mounted runtime volume that happens to live
+# inside the package (docker-compose.yml mounts ./vulnaware/db/pgdata). Step 2's
+# `!vulnaware/` would otherwise pull the entire live database — hosts,
+# findings, credentials — into the image and into the air-gap save tarball.
+vulnaware/db/pgdata/
+
+# ── Step 5: re-exclude bulk feed data (bind-mounted at runtime — the image
+# must never contain downloaded feed datasets) ───────────────────────────────
+vulnaware/vuln_feeds/vulncheck/
+vulnaware/vuln_feeds/cisa_kev/
+vulnaware/vuln_feeds/fstec_bdu/
+
+# ── Step 6: re-exclude scanner sample / reference data and drop-folder
+# contents (folders stay in the image via .gitkeep; compose bind-mounts them) ─
+vulnaware/vuln_scanners/MaxpatrolVM/example_csv.csv
+vulnaware/vuln_scanners/custom_csv/example_csv_custom.csv
+vulnaware/vuln_scanners/custom_csv/example_csv_custom2.csv
+vulnaware/vuln_scanners/custom_csv/example_csv_custom3.csv
+vulnaware/vuln_scanners/Nessus/example_csv.csv
+vulnaware/vuln_scanners/Greenbone/example_csv.csv
+vulnaware/vuln_scanners/*/vuln_import/*
+!vulnaware/vuln_scanners/*/vuln_import/.gitkeep
+
+# Greenbone's SSH known_hosts is a real, host-specific pinned key, bind-mounted
+# at runtime (docker-compose.yml) — same reasoning as vuln_import above.
+vulnaware/vuln_scanners/Greenbone/ssh/*
+!vulnaware/vuln_scanners/Greenbone/ssh/.gitkeep
+
+# ── Step 7: documentation and air-gap deploy material are host-side only —
+# operator setup guides, their screenshots, and the airgaped/ compose/Dockerfile
+# variants run against the built image, never from inside it. Already excluded
+# by Step 1; stated here so the intent survives future edits. ────────────────
+docs/
+*.md
+airgaped/

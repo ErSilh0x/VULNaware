@@ -1,0 +1,75 @@
+"ip";"hostname";"fqdn";"os";"vulnerable_component";"severity";"patch";"how_to_fix";"description";"vuln_id";"CVSS3";"CVSS2";"DiscovertTime";"trend";"status"
+"192.11.224.19";"Hostname1";"Hostname1.example.com";"Windows 2019 10.0.17763";"7-Zip 26.01 C:\Program files (x86)\Manageengine\Uems_agent\Bin\";"low";"";"Для устранения уязвимости обновите 7-Zip.
+Уязвимость устранена, если версия 7-Zip больше 26.02.
+
+Для максимальной защиты обновите 7-Zip до версии выше 26.02.
+Последнюю версию 7-Zip можно скачать с официального сайта вендора: https://www.7-zip.org/.";"Уязвимость 7-Zip";"CVE-2026-58052
+PT-2026-53084";"3,3";"";"2026-07-01T01:53:25Z";"true";"new"
+"192.11.224.19";"Hostname1";"Hostname1.example.com";"Windows 2019 10.0.17763";"7-Zip 26.02 C:\Program files\7-zip\";"low";"";"Для устранения уязвимости обновите 7-Zip.
+Уязвимость устранена, если версия 7-Zip больше 26.02.
+
+Для максимальной защиты обновите 7-Zip до версии выше 26.02.
+Последнюю версию 7-Zip можно скачать с официального сайта вендора: https://www.7-zip.org/.";"Уязвимость 7-Zip";"CVE-2026-58052
+PT-2026-53084";"3,3";"";"2026-07-01T01:53:25Z";"true";"new"
+"192.11.224.19";"Hostname1";"Hostname1.example.com";"Windows 2019 10.0.17763";"Python 3.14.5 C:\Program files\Positive technologies\Maxpatrol\Server\Bin\Webengine_wrapper\Webengine\Python\";"high";"";"Для устранения уязвимости необходимо обновить используемый пакет (библиотеку) до последней версии, совместимой с вашей платформой. Использование уязвимой версии может привести к включению небезопасного кода в разрабатываемый продукт. Необходимую информацию можно получить по адресу: https://github.com/advisories/GHSA-cpwx-vrp4-4pq7";"Уязвимость компилятора инструмента для html-шаблонизации jinja связана с непринятием мер по нейтрализации специальных элементов в механизме создания шаблонов. Эксплуатация уязвимости может позволить нарушителю вызвать отказ в обслуживании";"BDU:2025-06562
+CWE-1336
+GHSA-cpwx-vrp4-4pq7
+PT-2025-9857";"8,8";"";"2026-06-03T09:15:04Z";"true";"new"
+"192.11.224.19";"Hostname1";"Hostname1.example.com";"Windows 2019 10.0.17763";"Python 3.14.5 C:\Program files\Positive technologies\Maxpatrol\Server\Bin\Webengine_wrapper\Webengine\Python\";"high";"";"Для устранения уязвимости необходимо обновить используемый пакет (библиотеку) до последней версии, совместимой с вашей платформой. Использование уязвимой версии может привести к включению небезопасного кода в разрабатываемый продукт. Необходимую информацию можно получить по адресу: https://github.com/advisories/GHSA-vqfr-h8mv-ghfj";"Уязвимость библиотеки h11 связана с недостатками обработки HTTP-запросов. Эксплуатация уязвимости может позволить нарушителю, действующему удаленно, оказать влияние на конфиденциальность и целостность защищаемой информации";"BDU:2025-06251
+CVE-2025-43859
+CWE-444
+GHSA-vqfr-h8mv-ghfj
+PT-2025-17850
+PYSEC-2026-348";"9,1";"";"2026-06-03T09:15:04Z";"true";"new"
+"192.11.224.99";"hostname2";"hostname2.example.com";"astra linux se (voronezh) 1.7.7.9";"apt 1.8.2.3+ci202409231910+astra28";"medium";"Обновление пакета apt до версии 0:1.8.2.3.astra2+b2";"Для устранения уязвимости установите обновление безопасности ОС Astra Linux:
+
+Минимальные необходимые версии:
+Astra Linux SE 1.7:
+  1.8.2.3.astra2+b2 для пакетов:
+    apt
+    apt-doc
+    apt-transport-https
+    apt-utils
+    libapt-inst2.0
+    libapt-pkg-dev
+    libapt-pkg-doc
+    libapt-pkg5.0
+Astra Linux SE 1.8:
+  2.6.1.astra2 для пакетов:
+    apt
+    apt-transport-https
+    apt-utils
+    libapt-pkg6.0
+
+Чтобы устранить все уязвимости компонента, обновите его до версии, указанной в разделе «Патч».
+
+Рекомендации производителя по обновлению:
+  Astra Linux SE 1.7: https://wiki.astralinux.ru/pages/viewpage.action?pageId=158612043
+  Astra Linux SE 1.8: https://wiki.astralinux.ru/astra-linux-se18-bulletin-2025-1113SE18";"Уязвимость функции PackageFromTask() программы для установки, обновления и удаления программных пакетов Apt связана с чтением за допустимыми границами буфера данных. Эксплуатация уязвимости позволяет нарушителю вызвать отказ в обслуживании";"ASE-ASE-2025-1212
+VENDOR-2025-1113SE18";"5,5";"2,1";"2026-06-10T13:20:25Z";"true";"new"
+"192.11.224.99";"hostname2";"hostname2.example.com";"astra linux se (voronezh) 1.7.7.9";"apt-transport-https 1.8.2.3+ci202409231910+astra28";"medium";"Обновление пакета apt-transport-https до версии 0:1.8.2.3.astra2+b2";"Для устранения уязвимости установите обновление безопасности ОС Astra Linux:
+
+Минимальные необходимые версии:
+Astra Linux SE 1.7:
+  1.8.2.3.astra2+b2 для пакетов:
+    apt
+    apt-doc
+    apt-transport-https
+    apt-utils
+    libapt-inst2.0
+    libapt-pkg-dev
+    libapt-pkg-doc
+    libapt-pkg5.0
+Astra Linux SE 1.8:
+  2.6.1.astra2 для пакетов:
+    apt
+    apt-transport-https
+    apt-utils
+    libapt-pkg6.0
+
+Чтобы устранить все уязвимости компонента, обновите его до версии, указанной в разделе «Патч».
+
+Рекомендации производителя по обновлению:
+  Astra Linux SE 1.7: https://wiki.astralinux.ru/pages/viewpage.action?pageId=158612043
+  Astra Linux SE 1.8: https://wiki.astralinux.ru/astra-linux-se18-bulletin-2025-1113SE18";"Уязвимость функции PackageFromTask() программы для установки, обновления и удаления программных пакетов Apt связана с чтением за допустимыми границами буфера данных. Эксплуатация уязвимости позволяет нарушителю вызвать отказ в обслуживании";"ASE-ASE-2025-1212
+VENDOR-2025-1113SE18";"5,5";"2,1";"2026-06-10T13:20:25Z";"true";"new"

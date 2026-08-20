@@ -1,0 +1,1 @@
+"""MaxPatrol VM scanner ingestion."""

@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% block title %}{{ f.cve or f.identity_fp[:12] }} — Vulnaware{% endblock %}
+
+{% import "_macros.html" as macros %}
+
+{% block content %}
+{{ macros.banner(result_code) }}
+
+<div style="margin-bottom:16px;">
+  <a href="{{ url_for('findings.index') }}" class="btn btn-secondary btn-sm">← Back</a>
+</div>
+
+<!-- Header -->
+<div class="card" style="margin-bottom:16px;">
+  <div style="display:flex; align-items:flex-start; gap:20px; flex-wrap:wrap;">
+    <div style="flex:1; min-width:260px;">
+      <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px;">
+        <span class="sev {{ f.severity | sev_class }}" style="font-size:0.9em;">
+          {{ f.severity or "?" }}
+        </span>
+        <h1 style="margin:0; font-size:1.4em; font-family:var(--font-mono); color:var(--accent);">
+          {{ f.cve or "CVE-???" }}
+        </h1>
+      </div>
+      {# Alternate identifiers for the same vulnerability — directly under the
+         CVE, matching the findings table.  A BDU-keyed finding shows its own
+         id in the heading above, so it is not repeated here. #}
+      {% set aliases = f.bdu_ids | reject("equalto", f.cve) | list if f.is_bdu_only else f.bdu_ids %}
+      {% if aliases %}
+      <div class="text-dim" style="font-family:var(--font-mono); font-size:0.9em; margin-bottom:8px;">
+        {{ aliases | join(', ') }}
+      </div>
+      {% endif %}
+      <div style="color:var(--text-muted); font-size:0.9em; margin-bottom:12px;">
+        {{ f.vulnerable_component or "Unknown component" }}
+      </div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        {# KEV is two distinct facts: CISA's federal catalogue (carries a
+           remediation due date) and VulnCheck's broader list. A CVE on both
+           gets both tags. Exploit follows KEV membership from either source —
+           "known exploited" is what KEV means. #}
+        {% if f.kev_sources and 'cisa_kev' in f.kev_sources %}<span class="badge badge-kev">CISA KEV</span>{% endif %}
+        {% if f.kev_sources and 'vulncheck_kev' in f.kev_sources %}<span class="badge badge-kev">KEV</span>{% endif %}
+        {% if f.is_kev %}<span class="badge badge-exploit">Exploit</span>{% endif %}
+        {% if f.is_trending %}<span class="badge badge-trending">Trending</span>{% endif %}
+        {% if f.known_ransomware %}<span class="badge badge-ransomware">Ransomware</span>{% endif %}
+        {% if f.stale_feeds %}
+        <span class="stale-warning">⚠ HOLD — stale feeds: {{ f.stale_feeds | join(', ') }}</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="text-align:right; min-width:120px;">
+      <div style="font-size:0.75em; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;">Priority Score</div>
+      {% set s = f.priority_score | float if f.priority_score else 0 %}
+      <div class="score {% if s >= 12 %}score-high{% elif s >= 9 %}score-medium{% else %}score-low{% endif %}"
+           style="font-size:2.2em;">
+        {{ f.priority_score | score_fmt }}
+      </div>
+      {# 'is not none', not truthiness: a CVSS of exactly 0.0 is a real score
+         (scope and ranking both treat it as present) and must not render as
+         "no CVSS available". #}
+      {% if f.cvss_score is not none %}
+      <div class="text-muted" style="font-size:0.82em; margin-top:4px;">
+        CVSS {{ "%.1f"|format(f.cvss_score | float) }}
+        <span class="text-dim">v{{ f.cvss_version }}</span>
+        <span class="text-dim">({{ f.cvss_source }})</span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <!-- Asset info -->
+  <div class="card">
+    <p class="card-title">Asset</p>
+    <!-- <div class="detail-row">
+      <span class="detail-label">Asset key</span>
+      <span class="detail-value mono">{{ f.asset_key or "—" }}</span>
+    </div> -->
+    {% if f.fqdn %}
+    <div class="detail-row">
+      <span class="detail-label">FQDN</span>
+      <span class="detail-value mono">{{ f.fqdn }}</span>
+    </div>
+    {% endif %}
+    {% if f.hostname %}
+    <div class="detail-row">
+      <span class="detail-label">Hostname</span>
+      <span class="detail-value mono">{{ f.hostname }}</span>
+    </div>
+    {% endif %}
+    {% if f.ip %}
+    <div class="detail-row">
+      <span class="detail-label">IP</span>
+      <span class="detail-value mono">{{ f.ip }}</span>
+    </div>
+    {% endif %}
+    {% if f.os %}
+    <div class="detail-row">
+      <span class="detail-label">OS</span>
+      <span class="detail-value">{{ f.os }}</span>
+    </div>
+    {% endif %}
+    <div class="detail-row">
+      <span class="detail-label">Scope eligible</span>
+      <span class="detail-value">
+        {% if f.scope_eligible %}<span style="color:var(--green)">Yes</span>
+        {% else %}<span style="color:var(--red)">No</span>
+        {% if f.scope_reason %} — {{ f.scope_reason }}{% endif %}
+        {% endif %}
+      </span>
+    </div>
+    {# Scope alone no longer answers "was anyone told?": notification and
+       ticketing additionally require an exploitation signal, so an in-scope
+       finding with no tag is deliberately never sent. #}
+    <div class="detail-row">
+      <span class="detail-label">Notify / ticket</span>
+      <span class="detail-value">
+        {% if f.scope_eligible and (f.is_kev or f.is_trending or f.has_exploit or f.known_ransomware) %}
+        <span style="color:var(--green)">Yes</span>
+        {% elif not f.scope_eligible %}<span style="color:var(--red)">No</span> — out of scope
+        {% else %}<span style="color:var(--red)">No</span> — no exploitation signal (KEV / Trending / Exploit)
+        {% endif %}
+      </span>
+    </div>
+  </div>
+
+  <!-- Vulnerability info -->
+  <div class="card">
+    <p class="card-title">Vulnerability</p>
+    <div class="detail-row">
+      {# A BDU-keyed finding has no CVE — the scanner never reported one — so
+         the label follows what the value actually is rather than claiming a
+         CVE that does not exist. #}
+      <span class="detail-label">{{ "BDU" if f.is_bdu_only else "CVE" }}</span>
+      <span class="detail-value mono">{{ f.cve or "—" }}</span>
+    </div>
+    {# No BDU alias row here: the ids are shown under the CVE in the header. #}
+    {% if f.cwe_ids %}
+    <div class="detail-row">
+      <span class="detail-label">CWE IDs</span>
+      <span class="detail-value mono">{{ f.cwe_ids | join(', ') }}</span>
+    </div>
+    {% endif %}
+    <div class="detail-row">
+      <span class="detail-label">CVSS3 (scanner)</span>
+      <span class="detail-value mono">{{ f.cvss3 | score_fmt }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">CVSS2 (scanner)</span>
+      <span class="detail-value mono">{{ f.cvss2 | score_fmt }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Source</span>
+      <span class="detail-value">{{ f.source or "—" }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Status</span>
+      <span class="detail-value">{{ f.status or "—" }}</span>
+    </div>
+    {# Raw scanner trend flag, shown for every source. Distinct from the
+       is_trending badge above, which is the *scored* PT signal and is set
+       only for MaxPatrol findings — a custom_csv row can show a trend here
+       and still carry no trending bonus. #}
+    <!-- <div class="detail-row">
+      <span class="detail-label">Trend</span>
+      <span class="detail-value">{% if f.trend %}↑ Trending{% else %}—{% endif %}</span>
+    </div> -->
+    <div class="detail-row">
+      <span class="detail-label">First seen</span>
+      <span class="detail-value mono">{{ f.first_seen | strftime }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Last seen</span>
+      <span class="detail-value mono">{{ f.last_seen | strftime }}</span>
+    </div>
+    <div class="detail-row">
+      <span class="detail-label">Scored at</span>
+      <span class="detail-value mono">{{ f.scored_at | strftime }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Notification state -->
+<div class="card">
+  <p class="card-title">Notification State</p>
+  <div style="display:flex; gap:24px; flex-wrap:wrap;">
+    <div>
+      <div class="text-muted" style="font-size:0.82em; margin-bottom:4px;">Telegram</div>
+      {% if f.telegram_sent %}
+      <span class="badge badge-sent">✓ Sent</span>
+      {% else %}
+      <span class="text-dim">Pending</span>
+      {% endif %}
+    </div>
+    <div>
+      <div class="text-muted" style="font-size:0.82em; margin-bottom:4px;">Email</div>
+      {% if f.email_sent %}
+      <span class="badge badge-sent">✓ Sent</span>
+      {% else %}
+      <span class="text-dim">Pending</span>
+      {% endif %}
+    </div>
+    <div>
+      <div class="text-muted" style="font-size:0.82em; margin-bottom:4px;">ITSM Ticket</div>
+      {% if f.itsm_sent %}
+      <span class="badge badge-sent">✓ {{ f.ticket_ref or f.ticket_id or "Created" }}</span>
+      {% else %}
+      <span class="text-dim">Pending</span>
+      {% endif %}
+    </div>
+    {% if f.notified_at %}
+    <div>
+      <div class="text-muted" style="font-size:0.82em; margin-bottom:4px;">Last notified</div>
+      <span class="cell-mono text-muted">{{ f.notified_at | strftime }}</span>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Description + remediation -->
+{% if f.description %}
+<div class="card">
+  <p class="card-title">Description</p>
+  <div class="vuln-desc">{{ f.description }}</div>
+</div>
+{% endif %}
+
+{% if f.patch or f.how_to_fix %}
+<div class="card">
+  <p class="card-title">Remediation</p>
+  {% if f.patch %}
+  <div class="detail-row">
+    <span class="detail-label">Patch</span>
+    <span class="detail-value">{{ f.patch }}</span>
+  </div>
+  {% endif %}
+  {% if f.how_to_fix %}
+  <div class="vuln-desc" style="margin-top:8px;">{{ f.how_to_fix }}</div>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- AI analysis (optional, ai.enabled) -->
+{# Deliberately above Actions: this is the text a Notify or Push would carry,
+   so an analyst reads it before deciding, not after.  Rendered only when the
+   ai_enrich job has produced something — no empty placeholder, because with
+   ai.enabled off the card must look exactly as it did before the layer
+   existed. #}
+{% if f.ai_text %}
+<div class="card ai-card" style="margin-bottom:16px;">
+  <p class="card-title">🤖 AI analysis</p>
+  <p class="ai-text">{{ f.ai_text }}</p>
+  <p class="ai-meta text-dim">
+    Generated by {{ f.ai_model or "the local model" }}
+    {% if f.ai_generated_at %}
+      on {{ f.ai_generated_at | strftime("%Y-%m-%d %H:%M") }}
+    {% endif %}
+    — written from this finding's facts and checked against them. Advisory
+    only; the fields above are the record.
+  </p>
+</div>
+{% endif %}
+
+<!-- Actions -->
+<div class="card" style="margin-bottom:16px;">
+  <p class="card-title">Actions</p>
+  {% if manual_mode %}
+  {# In manual mode there is no scheduled pipeline to contrast with — these
+     buttons are the only way anything leaves the system. #}
+  <p class="text-dim" style="font-size:0.88em; margin:-4px 0 12px;">
+    <span class="mode-badge">MANUAL</span>
+    Automatic sending is off. These buttons are the only way this finding is
+    notified or ticketed. Every action is recorded in the audit trail below
+    under your username.
+  </p>
+  {% else %}
+  <p class="text-dim" style="font-size:0.88em; margin:-4px 0 12px;">
+    Sending by hand does not require an exploitation signal — the scheduled
+    pipeline does. Every action is recorded in the audit trail below under
+    your username.
+  </p>
+  {% endif %}
+  <div class="action-bar">
+    <form method="POST" action="{{ url_for('actions.notify_telegram', identity_fp=f.identity_fp) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-secondary">
+        Notify by TG{% if f.telegram_sent %} ↻{% endif %}
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('actions.notify_email', identity_fp=f.identity_fp) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-secondary">
+        Notify by Email{% if f.email_sent %} ↻{% endif %}
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('actions.push_itsm', identity_fp=f.identity_fp) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {# The ticket unit is the host, so say so: an analyst expecting a
+         per-CVE ticket would otherwise think the button misfired. #}
+      <button type="submit" class="btn btn-secondary"
+              title="Creates or updates the single ticket covering {{ f.asset_key }}">
+        Push to ITSM{% if f.ticket_id %} ({{ f.ticket_ref or f.ticket_id }}){% endif %}
+      </button>
+    </form>
+    <div class="action-bar-spacer"></div>
+    {# A link to a confirmation page, not a form with an onsubmit guard: the
+       CSP sends script-src 'none', so an inline handler would never fire and
+       the only destructive button on the dashboard would delete on one click.
+       The confirm page carries the CSRF token and does the POST. #}
+    <a href="{{ url_for('actions.confirm_delete', identity_fp=f.identity_fp) }}"
+       class="btn btn-danger">Delete record</a>
+  </div>
+</div>
+
+<!-- Audit trail -->
+{% if audit %}
+<div class="card">
+  <p class="card-title">Audit Trail</p>
+  {% for entry in audit %}
+  <div class="audit-entry">
+    <span class="audit-time">{{ entry.created_at | strftime("%Y-%m-%d %H:%M") }}</span>
+    <span class="audit-action">{{ entry.action }}</span>
+    {# Who did it. "system" is the scheduled pipeline; anything else is the
+       operator who pressed a button — which is the whole point of recording
+       manual overrides, and what the Actions card above promises. #}
+    <span class="audit-actor">{{ entry.actor or "system" }}</span>
+    <span class="audit-msg">
+      {% if entry.message %}{{ entry.message }}{% endif %}
+      {% if entry.score %}&nbsp;score={{ entry.score }}{% endif %}
+    </span>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% endblock %}

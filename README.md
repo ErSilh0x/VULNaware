@@ -269,6 +269,7 @@ docker compose run --rm app python run_config.py
 Every configurable key, grouped by section, lives in **[docs/options.md](docs/options.md)** —
 default, storage location (`config.yaml` vs `.env`), and description for all
 settings.
+
 ---
 
 ### MaxPatrol VM API export

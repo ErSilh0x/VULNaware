@@ -10,6 +10,7 @@ answer one question reliably: **which of these findings, on which hosts, need ur
 Vulnaware ingests exports from vulnerability scanners, enriches them against public threat-intel
 feeds, and computes a **priority score** — then gets the findings that
 actually matter in front of the right people: SOC alerts, email notifications, and ITSM tickets.
+
 ![dashboard](docs/img/dashboard.png)
 
 ---
